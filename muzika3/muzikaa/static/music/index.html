@@ -1,0 +1,406 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Music streaming service  </title>
+  <style>
+    /* Palette from user */
+    :root {
+      --primary:#00a86b;     /* jade (≈40%) */
+      --muted:#9cb0a4;       /* desaturated green/grey */
+      --sand:#deb887;        /* accent sand */
+      --bg:#13133b;          /* deep indigo background */
+      --bg-2:#9cb0a4;        /* darker */
+      --panel:#2e2e54;       /* panel */
+      --panel-2:#9cb0a4;     /* panel alt */
+      --text:#f2fff9;        /* high-contrast off-white */
+      --line:#2e2e54;        /* borders */
+      --ime: #ce2c9d;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: Inter, system-ui, Arial, sans-serif; margin: 0; background: var(--bg); color: var(--text); }
+    header { padding: 14px 18px; background: var(--bg); color: #fff; display: flex; gap: 12px; align-items: center; position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--line); }
+    header .brand { display:flex; align-items:center; gap:8px; font-weight:700; letter-spacing:0.3px; }
+    header .brand .dot { width:10px; height:10px; border-radius:10px; background: linear-gradient(135deg, var(--primary), #0b644a); box-shadow:0 0 10px rgba(0,168,107,0.55); border: 1px solid var(--line); }
+    header input { flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #161633; color: #fff; outline: none; }
+    header input::placeholder { color: var(--muted); }
+    header button { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: linear-gradient(135deg, var(--primary), #0b7d59); color: #01140e; cursor: pointer; font-weight:700; }
+    header button:hover { filter: brightness(1.05); }
+    nav { display: flex; gap: 8px; padding: 10px 18px; background: var(--bg); border-bottom: 1px solid var(--line); position: sticky; top: 58px; z-index: 9; }
+    nav button { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--muted); background: var(--line); color: var(--text); cursor: pointer; }
+    nav button.active { background: var(--muted); color: #0e0e18; border-color: var(--muted); box-shadow: none; }
+    main { padding: 18px; max-width: 1100px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+    .card { background: var(--line); border: 1px solid var(--muted); border-radius: 14px; padding: 12px; color: var(--text); display: flex; flex-direction: column; gap: 10px; box-shadow: none; }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .row img { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .actions button { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: #1f1f3e; color: var(--text); cursor: pointer; }
+    .actions button:hover { background: #26264a; }
+    .playlist { display: flex; flex-direction: column; gap: 6px; }
+    .playlist .row { justify-content: space-between; }
+    h3 { margin: 6px 0 10px; font-weight:700; color:#e1e8f8 }
+    /* Toasts */
+    #toast { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 9999; }
+    .toast { background: var(--line); border:1px solid var(--muted); color:var(--text); padding:10px 12px; border-radius:10px; box-shadow:none; min-width: 220px; }
+    /* Collapsible playlists */
+    .pl-header { display:flex; align-items:center; justify-content:space-between; cursor:pointer; }
+    .chev { transition: transform .25s ease; opacity:.8 }
+    .chev.rot { transform: rotate(90deg); }
+    .collapsible { overflow: hidden; transition: max-height .3s ease, opacity .25s ease; max-height: 0; opacity: 0; }
+    .track { display:flex; gap:10px; align-items:center; padding:8px; border:1px solid var(--muted); border-radius:10px; background: var(--line); }
+    .track img { width:48px; height:48px; border-radius:8px; object-fit:cover; }
+    .track .meta { flex:1; }
+    .track audio { width: 220px; max-width: 45%; }
+    /* Minimal list rows (Explore/Liked) */
+    .list { display:flex; flex-direction:column; gap:8px; }
+    .row-item { display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--muted); border-radius:12px; background: var(--line); }
+    .row-item img { width:48px; height:48px; border-radius:8px; object-fit:cover; }
+    .row-actions { margin-left:auto; display:flex; gap:6px; align-items:center; }
+    .icon { min-width:34px; display:inline-flex; justify-content:center; border:1px solid var(--muted); background: var(--line); color:var(--text); border-radius:8px; padding:6px 8px; cursor:pointer; }
+    .icon:hover { background: var(--muted); color:#0e0e18; }
+    .badge { font-size:11px; color:#0a0; background: rgba(0,168,107,0.15); border:1px solid rgba(0,168,107,0.35); padding:2px 6px; border-radius:999px; }
+    footer { position: fixed; left: 12px; bottom: 8px; color: var(--ime); font-weight: 700; font-size: 12px; opacity: 0.85; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot"></span> Singify</div>
+    <input id="search" placeholder="Pretraga pesama ili albuma" />
+    <button onclick="doSearch()">Pretraži</button>
+  </header>
+  <nav>
+    <button id="tab-for-you" class="active" onclick="setTab('for-you')">Za vas</button>
+    <button id="tab-explore" onclick="setTab('explore')">Istraži</button>
+    <button id="tab-library" onclick="setTab('library')">Biblioteka</button>
+  </nav>
+  <main>
+    <section id="for-you" class="view">
+      <h3>Za vas</h3>
+      <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px">
+          <strong>Nastavite slušanje</strong>
+          <span class="badge">na osnovu lajkova</span>
+        </div>
+        <div id="continueList" class="list"></div>
+      </div>
+      <div class="card" style="margin-top:10px">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px">
+          <strong>Novo za vas</strong>
+          <span class="badge" style="border-color: rgba(222,184,135,0.35); background: rgba(222,184,135,0.12); color: var(--sand)">preporuke</span>
+        </div>
+        <div id="newList" class="list"></div>
+      </div>
+    </section>
+    <section id="explore" class="view" style="display:none">
+      <h3>Rezultati pretrage</h3>
+      <div id="exploreSongs" class="list"></div>
+      <div id="exploreAlbums" class="grid" style="margin-top:12px"></div>
+    </section>
+    <section id="library" class="view" style="display:none">
+      <h3>Vaše plej liste</h3>
+      <div class="actions" style="margin-bottom:8px">
+        <input id="newPlaylistName" placeholder="Naziv plej liste" />
+        <button onclick="createPlaylist()">Kreiraj</button>
+      </div>
+      <div id="playlists" class="playlist"></div>
+      <h3 style="margin-top:16px">Lajkovane pesme</h3>
+      <div id="likes" class="list"></div>
+    </section>
+  </main>
+  <div id="toast"></div>
+  <footer>2022/271092 - Anastasija Ilijev</footer>
+
+  <script>
+    const API = location.origin.replace(/:\d+$/, ':5001'); // backend default 5001
+
+    function showToast(msg) {
+      const holder = document.getElementById('toast');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      holder.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .4s'; }, 2000);
+      setTimeout(() => { holder.removeChild(el); }, 2600);
+    }
+
+    function setTab(id) {
+      for (const el of document.querySelectorAll('.view')) el.style.display = 'none';
+      document.getElementById(id).style.display = '';
+      for (const b of document.querySelectorAll('nav button')) b.classList.remove('active');
+      document.getElementById('tab-' + id).classList.add('active');
+      if (id === 'library') refreshLibrary();
+      if (id === 'for-you') refreshForYou();
+    }
+
+    async function doSearch() {
+      const q = document.getElementById('search').value.trim();
+      if (!q) return;
+      setTab('explore');
+      const res = await fetch(`${API}/api/music/search?q=${encodeURIComponent(q)}&limit=12`);
+      const data = await res.json();
+      renderSongs('exploreSongs', data.songs || []);
+      renderAlbums('exploreAlbums', data.albums || []);
+      renderSongs('forYouGrid', data.songs || []);
+      showToast('Pretraga završena');
+    }
+
+    async function refreshForYou() {
+      // Continue listening: render liked tracks (first 10)
+      try {
+        const likesRes = await fetch(`${API}/api/music/likes`);
+        const likeIds = await likesRes.json();
+        const continueRoot = document.getElementById('continueList');
+        continueRoot.innerHTML = '';
+        if (likeIds.length) {
+          const ids = likeIds.slice(0, 10);
+          const res = await fetch(`${API}/api/music/tracks?ids=${encodeURIComponent(ids.join(','))}`);
+          const tracks = await res.json();
+          tracks.forEach(t => continueRoot.appendChild(miniRow(t)));
+        } else {
+          continueRoot.innerHTML = `<div class="muted">Još nema lajkova.</div>`;
+        }
+
+        // New for you: search by top liked artist name (fallback: "popular")
+        let seed = '';
+        if (likeIds.length) {
+          // resolve first id to get an artist as simple heuristic
+          const one = await fetch(`${API}/api/music/tracks?ids=${likeIds[0]}`);
+          const arr = await one.json();
+          seed = (arr[0] && arr[0].artistName) || '';
+        }
+        if (!seed) seed = 'popular';
+        const rec = await fetch(`${API}/api/music/songs?q=${encodeURIComponent(seed)}&limit=8`);
+        const recSongs = await rec.json();
+        const newRoot = document.getElementById('newList');
+        newRoot.innerHTML = '';
+        recSongs.forEach(s => newRoot.appendChild(miniRow(s)));
+      } catch (e) {
+        // Non-fatal UI error
+      }
+    }
+
+    function miniRow(s) {
+      const row = document.createElement('div');
+      row.className = 'row-item';
+      row.innerHTML = `
+        <img src="${s.artworkUrl100 || ''}" onerror="this.style.display='none'"/>
+        <div>
+          <div><strong>${s.trackName || ''}</strong></div>
+          <div class="muted">${s.artistName || ''} — ${s.collectionName || ''}</div>
+        </div>
+        <audio controls src="${s.previewUrl || ''}" style="max-width:260px"></audio>
+        <div class="row-actions">
+          <button class="icon" title="Sviđa mi se" onclick="like(${s.trackId})">❤</button>
+          <button class="icon" title="Ne sviđa mi se" onclick="dislike(${s.trackId})">✖</button>
+          <button class="icon" title="Dodaj u plej listu" onclick="addToPlaylistPrompt(${s.trackId})">＋</button>
+        </div>
+      `;
+      return row;
+    }
+
+    function renderSongs(containerId, songs) {
+      const c = document.getElementById(containerId);
+      c.innerHTML = '';
+      songs.forEach(s => {
+        const row = document.createElement('div');
+        row.className = 'row-item';
+        row.innerHTML = `
+          <img src="${s.artworkUrl100 || ''}" onerror="this.style.display='none'"/>
+          <div>
+            <div><strong>${s.trackName || ''}</strong></div>
+            <div class="muted">${s.artistName || ''} — ${s.collectionName || ''}</div>
+          </div>
+          <audio controls src="${s.previewUrl || ''}" style="max-width:260px"></audio>
+          <div class="row-actions">
+            <button class="icon" title="Sviđa mi se" onclick="like(${s.trackId})">❤</button>
+            <button class="icon" title="Ne sviđa mi se" onclick="dislike(${s.trackId})">✖</button>
+            <button class="icon" title="Dodaj u plej listu" onclick="addToPlaylistPrompt(${s.trackId})">＋</button>
+          </div>
+        `;
+        c.appendChild(row);
+      });
+    }
+
+    function renderAlbums(containerId, albums) {
+      const c = document.getElementById(containerId);
+      c.innerHTML = '';
+      albums.forEach(a => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="row">
+            <img src="${a.artworkUrl100 || ''}" onerror="this.style.display='none'"/>
+            <div>
+              <div><strong>${a.collectionName || ''}</strong></div>
+              <div class="muted">${a.artistName || ''}</div>
+            </div>
+          </div>
+        `;
+        c.appendChild(card);
+      });
+    }
+
+    async function like(id) {
+      await fetch(`${API}/api/music/like/${id}`, { method: 'POST' });
+      showToast('Dodato u Sviđa mi se');
+      if (document.getElementById('library').style.display !== 'none') refreshLibrary();
+    }
+    async function dislike(id) {
+      await fetch(`${API}/api/music/dislike/${id}`, { method: 'POST' });
+      showToast('Označeno kao Ne sviđa mi se');
+    }
+
+    async function refreshLibrary() {
+      const [plRes, likesRes] = await Promise.all([
+        fetch(`${API}/api/music/playlists`),
+        fetch(`${API}/api/music/likes`)
+      ]);
+      const playlists = await plRes.json();
+      const likes = await likesRes.json();
+      renderPlaylists(playlists);
+      await renderLikes(likes);
+    }
+
+    async function renderLikes(likeIds) {
+      const root = document.getElementById('likes');
+      root.innerHTML = '';
+      if (!likeIds || likeIds.length === 0) {
+        root.innerHTML = `<div class="muted">Još nema lajkova.</div>`;
+        return;
+      }
+      const res = await fetch(`${API}/api/music/tracks?ids=${encodeURIComponent(likeIds.join(','))}`);
+      const tracks = await res.json();
+      tracks.forEach(t => {
+        const row = document.createElement('div');
+        row.className = 'row-item';
+        row.innerHTML = `
+          <img src="${t.artworkUrl100 || ''}" onerror="this.style.display='none'"/>
+          <div>
+            <div><strong>${t.trackName || ''}</strong></div>
+            <div class="muted">${t.artistName || ''} — ${t.collectionName || ''}</div>
+          </div>
+          <audio controls src="${t.previewUrl || ''}" style="max-width:260px"></audio>
+        `;
+        root.appendChild(row);
+      });
+    }
+
+    function renderPlaylists(playlists) {
+      const root = document.getElementById('playlists');
+      root.innerHTML = '';
+      playlists.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'card';
+        const contentId = `pl-content-${p.id}`;
+        const header = document.createElement('div');
+        header.className = 'pl-header';
+        header.innerHTML = `
+          <div class="row" style="gap:10px">
+            <div class="chev">▶</div>
+            <strong>${p.name}</strong>
+          </div>
+          <span class="muted">${p.trackIds.length} pesama</span>
+        `;
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        actions.innerHTML = `
+          <button onclick="renamePlaylist(${p.id})">Preimenuj</button>
+          <button onclick="deletePlaylist(${p.id})">Obriši</button>
+        `;
+        const coll = document.createElement('div');
+        coll.className = 'collapsible';
+        coll.id = contentId;
+        coll.innerHTML = `<div class="muted" style="padding:8px 4px">Nema pesama u ovoj plej listi.</div>`;
+
+        header.addEventListener('click', async () => {
+          const arrow = header.querySelector('.chev');
+          const isOpen = coll.style.maxHeight && coll.style.maxHeight !== '0px';
+          if (isOpen) {
+            coll.style.maxHeight = '0px';
+            coll.style.opacity = '0';
+            arrow.classList.remove('rot');
+            return;
+          }
+          // expand
+          arrow.classList.add('rot');
+          await loadPlaylistTracks(contentId, p.trackIds);
+          coll.style.maxHeight = coll.scrollHeight + 'px';
+          coll.style.opacity = '1';
+        });
+
+        div.appendChild(header);
+        div.appendChild(actions);
+        div.appendChild(coll);
+        root.appendChild(div);
+      });
+    }
+
+    async function loadPlaylistTracks(containerId, trackIds) {
+      const container = document.getElementById(containerId);
+      if (!trackIds || trackIds.length === 0) {
+        container.innerHTML = `<div class="muted" style="padding:8px 4px">Nema pesama u ovoj plej listi.</div>`;
+        return;
+      }
+      // Avoid refetch if already loaded
+      if (container.dataset.loaded === '1') return;
+      container.innerHTML = `<div class="muted" style="padding:8px 4px">Učitavanje pesama...</div>`;
+      const res = await fetch(`${API}/api/music/tracks?ids=${encodeURIComponent(trackIds.join(','))}`);
+      const tracks = await res.json();
+      container.innerHTML = '';
+      tracks.forEach(t => {
+        const row = document.createElement('div');
+        row.className = 'track';
+        row.innerHTML = `
+          <img src="${t.artworkUrl100 || ''}" onerror="this.style.display='none'" />
+          <div class="meta">
+            <div><strong>${t.trackName || ''}</strong></div>
+            <div class="muted">${t.artistName || ''} — ${t.collectionName || ''}</div>
+          </div>
+          <audio controls src="${t.previewUrl || ''}"></audio>
+        `;
+        container.appendChild(row);
+      });
+      container.dataset.loaded = '1';
+    }
+
+    async function createPlaylist() {
+      const name = document.getElementById('newPlaylistName').value.trim() || 'Nova plej lista';
+      await fetch(`${API}/api/music/playlists`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+      document.getElementById('newPlaylistName').value = '';
+      refreshLibrary();
+      showToast('Plej lista kreirana');
+    }
+
+    async function renamePlaylist(id) {
+      const name = prompt('Novi naziv:');
+      if (!name) return;
+      await fetch(`${API}/api/music/playlists/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+      refreshLibrary();
+      showToast('Naziv promenjen');
+    }
+
+    async function deletePlaylist(id) {
+      await fetch(`${API}/api/music/playlists/${id}`, { method: 'DELETE' });
+      refreshLibrary();
+      showToast('Plej lista obrisana');
+    }
+
+    async function addToPlaylistPrompt(trackId) {
+      const name = prompt('Dodati u koju plej listu (tačan naziv)?');
+      if (!name) return;
+      const res = await fetch(`${API}/api/music/playlists`);
+      const playlists = await res.json();
+      const p = playlists.find(x => x.name.toLowerCase() === name.toLowerCase());
+      if (!p) { alert('Plej lista nije pronađena'); return; }
+      await fetch(`${API}/api/music/playlists/${p.id}/add`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trackId }) });
+      if (document.getElementById('library').style.display !== 'none') refreshLibrary();
+      showToast('Pesma dodata u plej listu');
+    }
+  </script>
+</body>
+</html>
+
+
